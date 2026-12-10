@@ -49,6 +49,9 @@ var watchCmd = &cobra.Command{
 			case <-ctx.Done():
 				return nil
 			case <-m.Done():
+				if ctx.Err() != nil {
+					return nil
+				}
 				return fmt.Errorf("connection to %s closed", host)
 			case <-tick.C:
 			}
