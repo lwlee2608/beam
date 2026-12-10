@@ -1,0 +1,80 @@
+package ports
+
+import (
+	"bufio"
+	"bytes"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+type Forward struct {
+	Local  int
+	Remote int
+}
+
+func (f Forward) String() string {
+	if f.Local == f.Remote {
+		return strconv.Itoa(f.Local)
+	}
+	return fmt.Sprintf("%d:%d", f.Local, f.Remote)
+}
+
+func ParseForward(spec string) (Forward, error) {
+	local, remote, found := strings.Cut(spec, ":")
+	if !found {
+		remote = local
+	}
+	l, err := parsePort(local)
+	if err != nil {
+		return Forward{}, fmt.Errorf("invalid forward %q: %w", spec, err)
+	}
+	r, err := parsePort(remote)
+	if err != nil {
+		return Forward{}, fmt.Errorf("invalid forward %q: %w", spec, err)
+	}
+	return Forward{Local: l, Remote: r}, nil
+}
+
+func ParseListening(ssOutput []byte, minPort int) map[int]bool {
+	listening := map[int]bool{}
+	scanner := bufio.NewScanner(bytes.NewReader(ssOutput))
+	for scanner.Scan() {
+		fields := strings.Fields(scanner.Text())
+		if len(fields) < 4 {
+			continue
+		}
+		addr := fields[3]
+		port, err := parsePort(addr[strings.LastIndex(addr, ":")+1:])
+		if err != nil || port < minPort {
+			continue
+		}
+		listening[port] = true
+	}
+	return listening
+}
+
+func Diff(old, current map[int]bool) (added, removed []int) {
+	for p := range current {
+		if !old[p] {
+			added = append(added, p)
+		}
+	}
+	for p := range old {
+		if !current[p] {
+			removed = append(removed, p)
+		}
+	}
+	slices.Sort(added)
+	slices.Sort(removed)
+	return added, removed
+}
+
+func parsePort(s string) (int, error) {
+	p, err := strconv.Atoi(s)
+	if err != nil || p < 1 || p > 65535 {
+		return 0, fmt.Errorf("port must be 1-65535, got %q", s)
+	}
+	return p, nil
+}
