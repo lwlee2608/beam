@@ -22,6 +22,9 @@ var watchCmd = &cobra.Command{
 	Short: "Forward every port that listens on the host, as ports open and close",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if watchInterval <= 0 {
+			return fmt.Errorf("--interval must be positive, got %s", watchInterval)
+		}
 		host := args[0]
 		ctx := cmd.Context()
 		m, err := ssh.StartMaster(ctx, host)
