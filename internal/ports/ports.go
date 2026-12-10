@@ -68,7 +68,11 @@ func reachableFromLocalhost(host string) bool {
 		return true
 	}
 	ip, err := netip.ParseAddr(host)
-	return err == nil && (ip.IsUnspecified() || slices.Contains(localhostAddrs, ip))
+	if err != nil {
+		return false
+	}
+	ip = ip.Unmap()
+	return ip.IsUnspecified() || slices.Contains(localhostAddrs, ip)
 }
 
 func cutLast(s, sep string) (before, after string, found bool) {
