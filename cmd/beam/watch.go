@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -22,6 +23,9 @@ var watchCmd = &cobra.Command{
 	Short: "Forward every port that listens on the host, as ports open and close",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		if watchInterval <= 0 {
+			return fmt.Errorf("--interval must be positive, got %s", watchInterval)
+		}
 		host := args[0]
 		ctx := cmd.Context()
 		m, err := ssh.StartMaster(ctx, host)
@@ -31,7 +35,7 @@ var watchCmd = &cobra.Command{
 		defer m.Close()
 
 		fmt.Printf("watch %s for ports >= %d, Ctrl+C to stop\n", host, watchMinPort)
-		seen := map[int]bool{}
+		w := &watcher{m: m, host: host, active: map[int]bool{}, skipped: map[int]bool{}}
 		tick := time.NewTicker(watchInterval)
 		defer tick.Stop()
 		for {
@@ -40,13 +44,15 @@ var watchCmd = &cobra.Command{
 					log.Printf("list ports: %v", err)
 				}
 			} else {
-				sync(ctx, m, host, seen, current)
-				seen = current
+				w.sync(ctx, current)
 			}
 			select {
 			case <-ctx.Done():
 				return nil
 			case <-m.Done():
+				if ctx.Err() != nil {
+					return nil
+				}
 				return fmt.Errorf("connection to %s closed", host)
 			case <-tick.C:
 			}
@@ -64,22 +70,57 @@ func listening(ctx context.Context, m *ssh.Master) (map[int]bool, error) {
 	return ports.ParseListening(out, watchMinPort), nil
 }
 
-func sync(ctx context.Context, m *ssh.Master, host string, seen, current map[int]bool) {
-	added, removed := ports.Diff(seen, current)
+type watcher struct {
+	m       *ssh.Master
+	host    string
+	active  map[int]bool
+	skipped map[int]bool
+}
+
+func (w *watcher) sync(ctx context.Context, current map[int]bool) {
+	added, removed := ports.Diff(w.active, current)
 	for _, p := range removed {
-		f := ports.Forward{Local: p, Remote: p}
-		if err := m.Cancel(ctx, f); err == nil {
-			log.Printf("closed  localhost:%d", p)
-		}
-	}
-	for _, p := range added {
-		f := ports.Forward{Local: p, Remote: p}
-		if err := m.Forward(ctx, f); err != nil {
-			log.Printf("skip    localhost:%d: %v", p, err)
+		if err := w.m.Cancel(ctx, ports.Forward{Local: p, Remote: p}); err != nil {
+			log.Printf("cancel  localhost:%d: %v", p, err)
 			continue
 		}
-		log.Printf("forward http://localhost:%d -> %s:%d", p, host, p)
+		delete(w.active, p)
+		log.Printf("closed  localhost:%d", p)
 	}
+	for _, p := range added {
+		if !localPortFree(p) {
+			w.skip(p, "local port in use")
+			continue
+		}
+		if err := w.m.Forward(ctx, ports.Forward{Local: p, Remote: p}); err != nil {
+			w.skip(p, err)
+			continue
+		}
+		delete(w.skipped, p)
+		w.active[p] = true
+		log.Printf("forward http://localhost:%d -> %s:%d", p, w.host, p)
+	}
+	for p := range w.skipped {
+		if !current[p] {
+			delete(w.skipped, p)
+		}
+	}
+}
+
+func (w *watcher) skip(p int, reason any) {
+	if !w.skipped[p] {
+		log.Printf("skip    localhost:%d: %v", p, reason)
+	}
+	w.skipped[p] = true
+}
+
+func localPortFree(p int) bool {
+	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p))
+	if err != nil {
+		return false
+	}
+	l.Close()
+	return true
 }
 
 func init() {

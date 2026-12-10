@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -46,13 +47,40 @@ func ParseListening(ssOutput []byte, minPort int) map[int]bool {
 			continue
 		}
 		addr := fields[3]
-		port, err := parsePort(addr[strings.LastIndex(addr, ":")+1:])
-		if err != nil || port < minPort {
+		host, portStr, found := cutLast(addr, ":")
+		if !found {
+			continue
+		}
+		port, err := parsePort(portStr)
+		if err != nil || port < minPort || !reachableFromLocalhost(host) {
 			continue
 		}
 		listening[port] = true
 	}
 	return listening
+}
+
+var localhostAddrs = []netip.Addr{netip.MustParseAddr("127.0.0.1"), netip.IPv6Loopback()}
+
+func reachableFromLocalhost(host string) bool {
+	host, _, _ = strings.Cut(strings.Trim(host, "[]"), "%")
+	if host == "*" {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return false
+	}
+	ip = ip.Unmap()
+	return ip.IsUnspecified() || slices.Contains(localhostAddrs, ip)
+}
+
+func cutLast(s, sep string) (before, after string, found bool) {
+	i := strings.LastIndex(s, sep)
+	if i < 0 {
+		return s, "", false
+	}
+	return s[:i], s[i+len(sep):], true
 }
 
 func Diff(old, current map[int]bool) (added, removed []int) {
