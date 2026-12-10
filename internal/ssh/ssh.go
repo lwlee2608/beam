@@ -18,7 +18,7 @@ import (
 var batchOpts = []string{"-o", "BatchMode=yes", "-o", "ConnectTimeout=10"}
 
 func Upload(ctx context.Context, host, remotePath string, data []byte) error {
-	args := slices.Concat(batchOpts, []string{"-o", "ControlMaster=no", host, fmt.Sprintf("umask 077 && cat > '%s'", remotePath)})
+	args := slices.Concat(batchOpts, []string{"-o", "ControlMaster=no", "--", host, fmt.Sprintf("umask 077 && cat > '%s'", remotePath)})
 	cmd := exec.CommandContext(ctx, "ssh", args...)
 	cmd.Stdin = bytes.NewReader(data)
 	return run(cmd)
@@ -42,7 +42,7 @@ func StartMaster(ctx context.Context, host string) (*Master, error) {
 		"-o", "ControlPersist=no",
 		"-o", "ServerAliveInterval=15",
 		"-o", "ServerAliveCountMax=3",
-		host)
+		"--", host)
 	m.cmd.Stdin, m.cmd.Stdout, m.cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := m.cmd.Start(); err != nil {
 		os.RemoveAll(dir)
@@ -64,7 +64,7 @@ func StartMaster(ctx context.Context, host string) (*Master, error) {
 			m.Close()
 			return nil, ctx.Err()
 		case <-tick.C:
-			if _, err := m.ssh(ctx, "-O", "check", host); err == nil {
+			if _, err := m.ssh(ctx, "-O", "check", "--", host); err == nil {
 				return m, nil
 			}
 		}
@@ -82,17 +82,17 @@ func (m *Master) Close() {
 }
 
 func (m *Master) Forward(ctx context.Context, f ports.Forward) error {
-	_, err := m.ssh(ctx, "-O", "forward", "-L", spec(f), m.host)
+	_, err := m.ssh(ctx, "-O", "forward", "-L", spec(f), "--", m.host)
 	return err
 }
 
 func (m *Master) Cancel(ctx context.Context, f ports.Forward) error {
-	_, err := m.ssh(ctx, "-O", "cancel", "-L", spec(f), m.host)
+	_, err := m.ssh(ctx, "-O", "cancel", "-L", spec(f), "--", m.host)
 	return err
 }
 
 func (m *Master) Run(ctx context.Context, remoteCmd string) ([]byte, error) {
-	return m.ssh(ctx, m.host, remoteCmd)
+	return m.ssh(ctx, "--", m.host, remoteCmd)
 }
 
 func (m *Master) ssh(ctx context.Context, args ...string) ([]byte, error) {
