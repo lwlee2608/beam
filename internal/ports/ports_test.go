@@ -12,10 +12,15 @@ LISTEN 0      128        0.0.0.0:22        0.0.0.0:*
 LISTEN 0      511          [::1]:5173         [::]:*
 LISTEN 0      4096 127.0.0.53%lo:53        0.0.0.0:*
 LISTEN 0      4096             *:8080            *:*
+LISTEN 0      4096 100.126.241.109%tailscale0:53585 0.0.0.0:*
+LISTEN 0      4096    172.17.0.1:9000      0.0.0.0:*
+LISTEN 0      4096     127.0.0.2:9100      0.0.0.0:*
+LISTEN 0      4096     127.0.0.1:9200      0.0.0.0:*
+LISTEN 0      4096          9300      0.0.0.0:*
 garbage
 `)
 	got := ParseListening(out, 1024)
-	want := map[int]bool{3000: true, 5173: true, 8080: true}
+	want := map[int]bool{3000: true, 5173: true, 8080: true, 9200: true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
