@@ -106,7 +106,7 @@ func (m *Master) ssh(ctx context.Context, args ...string) ([]byte, error) {
 }
 
 func spec(f ports.Forward) string {
-	return fmt.Sprintf("%d:localhost:%d", f.Local, f.Remote)
+	return fmt.Sprintf("localhost:%d:localhost:%d", f.Local, f.Remote)
 }
 
 func run(cmd *exec.Cmd) error {
