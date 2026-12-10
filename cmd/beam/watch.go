@@ -31,7 +31,7 @@ var watchCmd = &cobra.Command{
 		defer m.Close()
 
 		fmt.Printf("watch %s for ports >= %d, Ctrl+C to stop\n", host, watchMinPort)
-		seen := map[int]bool{}
+		w := &watcher{m: m, host: host, active: map[int]bool{}, skipped: map[int]bool{}}
 		tick := time.NewTicker(watchInterval)
 		defer tick.Stop()
 		for {
@@ -40,8 +40,7 @@ var watchCmd = &cobra.Command{
 					log.Printf("list ports: %v", err)
 				}
 			} else {
-				sync(ctx, m, host, seen, current)
-				seen = current
+				w.sync(ctx, current)
 			}
 			select {
 			case <-ctx.Done():
@@ -64,21 +63,39 @@ func listening(ctx context.Context, m *ssh.Master) (map[int]bool, error) {
 	return ports.ParseListening(out, watchMinPort), nil
 }
 
-func sync(ctx context.Context, m *ssh.Master, host string, seen, current map[int]bool) {
-	added, removed := ports.Diff(seen, current)
+type watcher struct {
+	m       *ssh.Master
+	host    string
+	active  map[int]bool
+	skipped map[int]bool
+}
+
+func (w *watcher) sync(ctx context.Context, current map[int]bool) {
+	added, removed := ports.Diff(w.active, current)
 	for _, p := range removed {
-		f := ports.Forward{Local: p, Remote: p}
-		if err := m.Cancel(ctx, f); err == nil {
-			log.Printf("closed  localhost:%d", p)
-		}
-	}
-	for _, p := range added {
-		f := ports.Forward{Local: p, Remote: p}
-		if err := m.Forward(ctx, f); err != nil {
-			log.Printf("skip    localhost:%d: %v", p, err)
+		if err := w.m.Cancel(ctx, ports.Forward{Local: p, Remote: p}); err != nil {
+			log.Printf("cancel  localhost:%d: %v", p, err)
 			continue
 		}
-		log.Printf("forward http://localhost:%d -> %s:%d", p, host, p)
+		delete(w.active, p)
+		log.Printf("closed  localhost:%d", p)
+	}
+	for _, p := range added {
+		if err := w.m.Forward(ctx, ports.Forward{Local: p, Remote: p}); err != nil {
+			if !w.skipped[p] {
+				log.Printf("skip    localhost:%d: %v", p, err)
+			}
+			w.skipped[p] = true
+			continue
+		}
+		delete(w.skipped, p)
+		w.active[p] = true
+		log.Printf("forward http://localhost:%d -> %s:%d", p, w.host, p)
+	}
+	for p := range w.skipped {
+		if !current[p] {
+			delete(w.skipped, p)
+		}
 	}
 }
 
