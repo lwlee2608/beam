@@ -40,12 +40,15 @@ func detect() tools {
 
 func ReadPNG(ctx context.Context) ([]byte, error) {
 	args := detect().readPNG
-	var stdout bytes.Buffer
+	var stdout, stderr bytes.Buffer
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
-	cmd.Stdout = &stdout
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
 		if errors.Is(err, exec.ErrNotFound) {
 			return nil, fmt.Errorf("%s not found: install it to read the clipboard", args[0])
+		}
+		if msg := strings.TrimSpace(stderr.String()); msg != "" {
+			return nil, fmt.Errorf("%w: %s: %s", ErrNoImage, args[0], msg)
 		}
 		return nil, ErrNoImage
 	}
