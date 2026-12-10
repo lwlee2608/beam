@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -87,11 +88,12 @@ func (w *watcher) sync(ctx context.Context, current map[int]bool) {
 		log.Printf("closed  localhost:%d", p)
 	}
 	for _, p := range added {
+		if !localPortFree(p) {
+			w.skip(p, "local port in use")
+			continue
+		}
 		if err := w.m.Forward(ctx, ports.Forward{Local: p, Remote: p}); err != nil {
-			if !w.skipped[p] {
-				log.Printf("skip    localhost:%d: %v", p, err)
-			}
-			w.skipped[p] = true
+			w.skip(p, err)
 			continue
 		}
 		delete(w.skipped, p)
@@ -103,6 +105,22 @@ func (w *watcher) sync(ctx context.Context, current map[int]bool) {
 			delete(w.skipped, p)
 		}
 	}
+}
+
+func (w *watcher) skip(p int, reason any) {
+	if !w.skipped[p] {
+		log.Printf("skip    localhost:%d: %v", p, reason)
+	}
+	w.skipped[p] = true
+}
+
+func localPortFree(p int) bool {
+	l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p))
+	if err != nil {
+		return false
+	}
+	l.Close()
+	return true
 }
 
 func init() {
