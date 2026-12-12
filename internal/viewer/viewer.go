@@ -12,11 +12,12 @@ func OpenPNG(img []byte) error {
 	if err != nil {
 		return err
 	}
-	if _, err := f.Write(img); err != nil {
-		f.Close()
-		return err
+	_, err = f.Write(img)
+	if cerr := f.Close(); err == nil {
+		err = cerr
 	}
-	if err := f.Close(); err != nil {
+	if err != nil {
+		os.Remove(f.Name())
 		return err
 	}
 	opener := "xdg-open"
