@@ -56,4 +56,4 @@ make install    # to ~/.local/bin
 - Linux X11: `sudo apt install xclip`
 - Linux Wayland: `sudo apt install wl-clipboard`
 
-The remote host needs `sshd`, a POSIX shell, and a writable `/tmp`. `watch` also needs Linux with `ss` (iproute2).
+The remote host needs `sshd`, a POSIX shell, and a writable `/tmp`. `watch` also needs `ss` (iproute2) on Linux, or `netstat` on macOS.

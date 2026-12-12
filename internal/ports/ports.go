@@ -38,16 +38,15 @@ func ParseForward(spec string) (Forward, error) {
 	return Forward{Local: l, Remote: r}, nil
 }
 
-func ParseListening(ssOutput []byte, minPort int) map[int]bool {
+func ParseListening(output []byte, minPort int) map[int]bool {
 	listening := map[int]bool{}
-	scanner := bufio.NewScanner(bytes.NewReader(ssOutput))
+	scanner := bufio.NewScanner(bytes.NewReader(output))
 	for scanner.Scan() {
 		fields := strings.Fields(scanner.Text())
-		if len(fields) < 4 {
+		if len(fields) < 4 || !slices.Contains(fields, "LISTEN") {
 			continue
 		}
-		addr := fields[3]
-		host, portStr, found := cutLast(addr, ":")
+		host, portStr, found := cutPort(fields[3])
 		if !found {
 			continue
 		}
@@ -75,12 +74,12 @@ func reachableFromLocalhost(host string) bool {
 	return ip.IsUnspecified() || slices.Contains(localhostAddrs, ip)
 }
 
-func cutLast(s, sep string) (before, after string, found bool) {
-	i := strings.LastIndex(s, sep)
+func cutPort(addr string) (host, port string, found bool) {
+	i := strings.LastIndexAny(addr, ":.")
 	if i < 0 {
-		return s, "", false
+		return addr, "", false
 	}
-	return s[:i], s[i+len(sep):], true
+	return addr[:i], addr[i+1:], true
 }
 
 func Diff(old, current map[int]bool) (added, removed []int) {
