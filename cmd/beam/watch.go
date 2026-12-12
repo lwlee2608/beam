@@ -38,14 +38,15 @@ var watchCmd = &cobra.Command{
 		w := &watcher{m: m, host: host, active: map[int]bool{}, skipped: map[int]bool{}}
 		tick := time.NewTicker(watchInterval)
 		defer tick.Stop()
-		for {
-			if current, err := listening(ctx, m); err != nil {
-				if ctx.Err() == nil {
-					log.Printf("list ports: %v", err)
-				}
-			} else {
-				w.sync(ctx, current)
+		current, err := listening(ctx, m)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
 			}
+			return fmt.Errorf("list ports on %s: %w", host, err)
+		}
+		w.sync(ctx, current)
+		for {
 			select {
 			case <-ctx.Done():
 				return nil
@@ -56,14 +57,24 @@ var watchCmd = &cobra.Command{
 				return fmt.Errorf("connection to %s closed", host)
 			case <-tick.C:
 			}
+			next, err := listening(ctx, m)
+			if err != nil {
+				if ctx.Err() == nil {
+					log.Printf("list ports: %v", err)
+				}
+				continue
+			}
+			w.sync(ctx, next)
 		}
 	},
 }
 
+const listCmd = `if [ "$(uname)" = Darwin ]; then netstat -an -p tcp; else ss -tlnH; fi`
+
 func listening(ctx context.Context, m *ssh.Master) (map[int]bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	out, err := m.Run(ctx, "ss -tlnH")
+	out, err := m.Run(ctx, listCmd)
 	if err != nil {
 		return nil, err
 	}
