@@ -24,7 +24,9 @@ func OpenPNG(img []byte) error {
 	if runtime.GOOS == "darwin" {
 		opener = "open"
 	}
-	if err := exec.Command(opener, f.Name()).Start(); err != nil {
+	cmd := exec.Command(opener, f.Name())
+	cmd.Stderr = os.Stderr
+	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("%s: %w", opener, err)
 	}
 	return nil
