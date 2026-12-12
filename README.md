@@ -1,6 +1,10 @@
 # beam
 
-Send clipboard images and forward ports to a remote host over SSH. Run it on the local machine.
+Make a remote machine feel local. Run `beam` on the local machine, and it works with any host you can reach over SSH.
+
+- **Clipboard images**: paste a screenshot into a remote session.
+- **Port forwarding**: open remote ports on `localhost`.
+- **Auto forwarding**: forward remote ports as soon as they open.
 
 ```
 beam clip myhost                 # send the clipboard image to the host
