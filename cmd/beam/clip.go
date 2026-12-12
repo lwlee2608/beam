@@ -2,13 +2,17 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/lwlee2608/beam/internal/clipboard"
 	"github.com/lwlee2608/beam/internal/ssh"
+	"github.com/lwlee2608/beam/internal/viewer"
 )
+
+var clipNoOpen bool
 
 var clipCmd = &cobra.Command{
 	Use:   "clip <host>",
@@ -28,6 +32,15 @@ var clipCmd = &cobra.Command{
 			return err
 		}
 		fmt.Println(path)
+		if !clipNoOpen {
+			if err := viewer.OpenPNG(img); err != nil {
+				fmt.Fprintf(os.Stderr, "open image: %v\n", err)
+			}
+		}
 		return nil
 	},
+}
+
+func init() {
+	clipCmd.Flags().BoolVar(&clipNoOpen, "no-open", false, "do not open the image on the local machine")
 }
