@@ -45,8 +45,8 @@ var watchCmd = &cobra.Command{
 			}
 			return fmt.Errorf("list ports on %s: %w", host, err)
 		}
+		w.sync(ctx, current)
 		for {
-			w.sync(ctx, current)
 			select {
 			case <-ctx.Done():
 				return nil
@@ -64,7 +64,7 @@ var watchCmd = &cobra.Command{
 				}
 				continue
 			}
-			current = next
+			w.sync(ctx, next)
 		}
 	},
 }
