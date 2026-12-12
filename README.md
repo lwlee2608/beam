@@ -7,12 +7,12 @@ Make a remote machine feel local. Run `beam` on your local machine (macOS or Lin
 - **Auto forwarding**: forward remote ports as soon as they open.
 
 ```
-beam clip myhost                 # send the clipboard image to the host
-beam fwd myhost 5173 8080:3000   # forward ports until Ctrl+C
-beam watch myhost                # forward remote ports as they open
+beam clip <host>                 # send the clipboard image to the host
+beam fwd <host> 5173 8080:3000   # forward ports until Ctrl+C
+beam watch <host>                # forward remote ports as they open
 ```
 
-`beam` calls the `ssh` binary, so it uses your `~/.ssh/config`. It does not prompt for passwords, so set up key or agent login first.
+`<host>` is anything `ssh` accepts, such as `devbox` or `user@10.0.0.5`. `beam` calls the `ssh` binary, so it uses your `~/.ssh/config`. It does not prompt for passwords, so set up key or agent login first.
 
 ## Why
 
