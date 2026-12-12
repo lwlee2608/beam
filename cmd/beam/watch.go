@@ -40,6 +40,9 @@ var watchCmd = &cobra.Command{
 		defer tick.Stop()
 		current, err := listening(ctx, m)
 		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
 			return fmt.Errorf("list ports on %s: %w", host, err)
 		}
 		for {
